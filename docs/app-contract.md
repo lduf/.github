@@ -61,6 +61,15 @@ Forme de `/api/me` (identique en `oidc` et en `proxy`) :
 - **Mode `oidc`** : `OIDC__ENABLED=false` active un utilisateur factice pour le
   dev local. Ce mode **NE DOIT JAMAIS** être déployé : l'app logge un
   `warn` `oidc_disabled` au démarrage.
+- **Côté Authentik** : l'app ne crée rien elle-même. Sur Oikos, l'application
+  et son provider sont générés depuis les labels `platform.auth.*` de la stack
+  (`lduf/oikos`, `docs/deploiement.md` §8.1). Conventions sur lesquelles une
+  app `oidc` peut compter : slug Authentik = nom de l'app,
+  `OIDC__ISSUER=https://auth.ldev.xyz/application/o/<slug>/`,
+  `OIDC__CLIENT_ID=<slug>` (en clair, ce n'est pas un secret), redirect URI
+  `https://<domaine>/auth/callback`, grants `authorization_code` +
+  `refresh_token`. Seul `OIDC__CLIENT_SECRET` est un secret (SOPS). Les
+  groupes autorisés sont déclarés dans la stack, jamais codés dans l'app.
 
 ## 2. Métriques Prometheus
 
