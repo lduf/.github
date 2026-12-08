@@ -197,6 +197,10 @@ jobs:
                   if not isinstance(node, dict) or k not in node:
                       return None
                   node = node[k]
+              # `version.workspace = true` : la valeur réelle est celle de [workspace.package].
+              if isinstance(node, dict) and node.get("workspace") is True:
+                  ws = tomllib.loads(text).get("workspace", {}).get("package", {})
+                  return str(ws.get(keys[-1]))
               return str(node)
 
           fields = [
