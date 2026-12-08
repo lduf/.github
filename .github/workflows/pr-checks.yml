@@ -200,7 +200,8 @@ jobs:
               # `version.workspace = true` : la valeur réelle est celle de [workspace.package].
               if isinstance(node, dict) and node.get("workspace") is True:
                   ws = tomllib.loads(text).get("workspace", {}).get("package", {})
-                  return str(ws.get(keys[-1]))
+                  v = ws.get(keys[-1])
+                  return None if v is None else str(v)
               return str(node)
 
           fields = [
