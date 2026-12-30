@@ -17,6 +17,7 @@ qui *remplace* l'ancienne (statut mis à jour dans les deux).
 | [0008](0008-rebase-verifie-par-pr-checks.md) | « Pas de merge, on rebase » vérifié par pr-checks, pas par un ruleset | Acceptée |
 | [0009](0009-sobriete-ci.md) | CI sobre : déclencheurs restreints, jobs regroupés, matrice du template ciblée | Acceptée, point 6 remplacé par 0010 |
 | [0010](0010-template-update-apres-chaque-release.md) | Mises à jour du template poussées après chaque release | Acceptée |
+| [0011](0011-preversions-par-label.md) | Préversions par label de PR | Proposée |
 
 ## Modèle
 

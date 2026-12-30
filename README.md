@@ -16,6 +16,8 @@ de PR, et socle commun des apps générées depuis
   rebase, merge, secrets, Pages ; chaque règle et ce qui la fait respecter.
 - [Release et contrôles de PR](docs/release.md) : quel titre donne quelle
   release, changement cassant, `no-deploy`, mise en place d'un repo.
+- [Préversions](docs/preview.md) : le label `preview` met une PR en ligne sur une
+  adresse temporaire.
 - Workflows réutilisables : [`pr-checks.yml`](.github/workflows/pr-checks.yml),
   [`release.yml`](.github/workflows/release.yml), et la qualité par langage
   (`just check` + build de l'image) : [`ci-python.yml`](.github/workflows/ci-python.yml),

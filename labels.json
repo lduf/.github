@@ -25,5 +25,7 @@
   { "name": "area: template", "color": "fef2c0", "description": "Ktisis template (copier update)" },
   { "name": "blocked", "color": "000000", "description": "Depends on a PR or issue not merged/closed yet" },
   { "name": "urgent", "color": "b60205", "description": "High priority" },
-  { "name": "no-deploy", "color": "d93f0b", "description": "Release without deployment (see docs/release.md)" }
+  { "name": "no-deploy", "color": "d93f0b", "description": "Release without deployment (see docs/release.md)" },
+  { "name": "preview", "color": "0e8a16", "description": "Put this PR online on a temporary URL (see docs/preview.md)" },
+  { "name": "preview-public", "color": "0e8a16", "description": "With preview: open to everyone, no login" }
 ]
