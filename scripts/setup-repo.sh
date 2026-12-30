@@ -35,6 +35,9 @@
 #   scripts/setup-repo.sh lduf/mon-app [--key ~/release-bot.pem]
 #                         [--check "pr-checks / checks"]...
 #                         [--base-tag v1.13.0 [--base-ref <sha>]]
+#   scripts/setup-repo.sh lduf/oikos --key ~/release-bot.pem --key-only
+#   --key-only : pose seulement l'identité de l'App (variable et secret), sans
+#   toucher au reste. Pour un repo hors standard qui utilise l'App (oikos).
 #   Checks requis : ceux de --check ; sinon ceux du ruleset « main » existant
 #   (une relance ne les écrase pas) ; sinon pr-checks / checks + ci / check.
 #
@@ -47,16 +50,18 @@ set -euo pipefail
 APP_ID="${RELEASE_APP_ID:-5153118}"
 CLIENT_ID="${RELEASE_APP_CLIENT_ID:-Iv23li1N00eylQ1llniH}"
 KEY=""
+KEY_ONLY=false
 BASE_TAG=""
 BASE_REF=""
 CHECKS=()
 REPO=""
 
-usage() { sed -n '2,40p' "$0" | sed 's/^# \{0,1\}//'; exit "${1:-0}"; }
+usage() { sed -n '2,43p' "$0" | sed 's/^# \{0,1\}//'; exit "${1:-0}"; }
 
 while [ $# -gt 0 ]; do
   case "$1" in
     --key) KEY="$2"; shift 2 ;;
+    --key-only) KEY_ONLY=true; shift ;;
     --check) CHECKS+=("$2"); shift 2 ;;
     --app-id) APP_ID="$2"; shift 2 ;;
     --client-id) CLIENT_ID="$2"; shift 2 ;;
@@ -70,6 +75,25 @@ done
 [ -n "$REPO" ] || usage 1
 if [ -n "$BASE_TAG" ] && ! [[ "$BASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
   echo "--base-tag attendu au format vX.Y.Z : $BASE_TAG" >&2; exit 1
+fi
+
+if [ "$KEY_ONLY" = true ] && [ -z "$KEY" ]; then
+  echo "--key-only demande --key" >&2; exit 1
+fi
+
+set_app_identity() {
+  echo "==> $REPO : variable RELEASE_APP_CLIENT_ID"
+  gh variable set RELEASE_APP_CLIENT_ID --repo "$REPO" --body "$CLIENT_ID"
+
+  if [ -n "$KEY" ]; then
+    echo "==> $REPO : clé privée de la GitHub App"
+    gh secret set RELEASE_APP_PRIVATE_KEY --repo "$REPO" < "$KEY"
+  fi
+}
+
+if [ "$KEY_ONLY" = true ]; then
+  set_app_identity
+  exit 0
 fi
 
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
@@ -172,13 +196,7 @@ if gh api "repos/$REPO/contents/.github/workflows/pages.yml" --silent 2>/dev/nul
   fi
 fi
 
-echo "==> $REPO : variable RELEASE_APP_CLIENT_ID"
-gh variable set RELEASE_APP_CLIENT_ID --repo "$REPO" --body "$CLIENT_ID"
-
-if [ -n "$KEY" ]; then
-  echo "==> $REPO : clé privée de la GitHub App"
-  gh secret set RELEASE_APP_PRIVATE_KEY --repo "$REPO" < "$KEY"
-fi
+set_app_identity
 
 if [ -n "$BASE_TAG" ]; then
   if [ -z "$BASE_REF" ]; then
