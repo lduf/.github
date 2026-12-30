@@ -125,6 +125,12 @@ avec le digest lu dans le registre et `observability/` du tag.
 Revenir en arrière : redéployer la version précédente (`workflow_dispatch`),
 ou revert de la PR sur Oikos.
 
+### Repo qui n'utilise pas encore `release.yml`
+
+`oikos-pr.yml` déploie de la même façon une image déjà publiée par le pipeline du repo, qui garde sa
+gestion de version (`aether_run_api`, `mnemo`). Il reçoit `version`, `digest` et `stack` ; il faut
+d'abord poser la clé de l'App (`setup-repo`, `key_only=true`).
+
 ## Mettre en place un repo
 
 Sans rien cloner : workflow **`setup-repo`** de `lduf/.github` (Actions → setup-repo → Run
