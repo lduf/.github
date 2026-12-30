@@ -37,8 +37,8 @@ Après chaque push sur `main`, le workflow réutilisable `release.yml` (dans
 
 ### `deploy_mode` et label `no-deploy`
 
-- Input `deploy_mode` : `portainer-webhook` (défaut tant qu'Oikos n'est pas en
-  service) | `oikos-pr` | `none`.
+- Input `deploy_mode` : `oikos-pr` (défaut depuis le 30/12/2026, Portainer étant
+  retiré) | `portainer-webhook` | `none`.
   - `portainer-webhook` : pousse `latest` et appelle le secret
     `PORTAINER_WEBHOOK_URL`.
   - `oikos-pr` : ouvre une PR sur `lduf/oikos` qui met à jour le tag et le
