@@ -1,0 +1,122 @@
+name: oikos-pr
+
+# Déploie par Oikos une image déjà publiée, pour un repo qui n'utilise pas encore release.yml
+# (sa version et son CHANGELOG restent gérés à la main). Même format et même auto-merge que
+# `deploy_mode: oikos-pr` de release.yml, docs/release.md.
+#
+# Prérequis : setup-repo avec key_only=true sur le repo appelant.
+#
+# Appel, après le job qui pousse l'image sur main :
+#   deploy:
+#     needs: build
+#     if: github.event_name == 'push'
+#     uses: lduf/.github/.github/workflows/oikos-pr.yml@main
+#     permissions: { contents: read }
+#     with:
+#       stack: mon-app
+#       version: ${{ needs.build.outputs.version }}
+#       digest: ${{ needs.build.outputs.digest }}
+#     secrets: inherit
+on:
+  workflow_call:
+    inputs:
+      version:
+        description: Version publiée (X.Y.Z), tag de l'image
+        type: string
+        required: true
+      digest:
+        description: Digest de l'index de l'image (sha256:…)
+        type: string
+        required: true
+      stack:
+        description: Dossier stacks/<stack> d'Oikos (par défaut, nom du repo)
+        type: string
+        default: ''
+    secrets:
+      RELEASE_APP_PRIVATE_KEY:
+        required: true
+
+jobs:
+  oikos-pr:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Merges rapprochés : le dernier gagne, dans l'ordre.
+    concurrency:
+      group: oikos-pr-${{ github.repository }}
+      cancel-in-progress: false
+    steps:
+      - name: Token de la GitHub App de release
+        id: app
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ vars.RELEASE_APP_CLIENT_ID || 'Iv23li1N00eylQ1llniH' }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: oikos
+          permission-contents: write
+          permission-pull-requests: write
+
+      - name: Checkout de l'app (observability/)
+        uses: actions/checkout@v7
+        with:
+          path: app
+          persist-credentials: false
+
+      - name: Checkout d'Oikos
+        uses: actions/checkout@v7
+        with:
+          repository: ${{ github.repository_owner }}/oikos
+          path: oikos
+          token: ${{ steps.app.outputs.token }}
+
+      - uses: astral-sh/setup-uv@v10.2.0
+        with:
+          working-directory: oikos
+
+      - name: PR de release
+        working-directory: oikos
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          APP_SLUG: ${{ steps.app.outputs.app-slug }}
+          OIKOS: ${{ github.repository_owner }}/oikos
+          STACK: ${{ inputs.stack }}
+          VERSION: ${{ inputs.version }}
+          DIGEST: ${{ inputs.digest }}
+        run: |
+          set -euo pipefail
+          app="${GITHUB_REPOSITORY#*/}"
+          out="$RUNNER_TEMP/oikos-release.env"
+          : > "$out"
+          uv run --frozen platform/release/apply.py --stack "${STACK:-$app}" --app "$app" \
+            --image "ghcr.io/${GITHUB_REPOSITORY,,}" --version "$VERSION" --digest "$DIGEST" \
+            --observability "$GITHUB_WORKSPACE/app/observability" \
+            --source "$GITHUB_REPOSITORY@${GITHUB_SHA:0:7}" --github-output "$out"
+          if [ "$(sed -n 's/^changed=//p' "$out")" != true ]; then
+            echo "::notice::$app $VERSION déjà en place dans Oikos : pas de PR."
+            exit 0
+          fi
+          branch=$(sed -n 's/^branch=//p' "$out")
+          title=$(sed -n 's/^title=//p' "$out")
+          body="$RUNNER_TEMP/oikos-release-body.md"
+          awk '/^body<</ { d = substr($0, 7); f = 1; next } f && $0 == d { f = 0 } f' "$out" > "$body"
+
+          user_id=$(gh api "/users/${APP_SLUG}%5Bbot%5D" --jq .id)
+          git config user.name "${APP_SLUG}[bot]"
+          git config user.email "${user_id}+${APP_SLUG}[bot]@users.noreply.github.com"
+          git switch -q -c "$branch"
+          git add -A
+          git commit -q -m "$title" -m "$(cat "$body")"
+          git push -q --force origin "HEAD:refs/heads/$branch"
+
+          pr=$(gh pr list -R "$OIKOS" --head "$branch" --state open --json url --jq '.[0].url // ""')
+          [ -n "$pr" ] || pr=$(gh pr create -R "$OIKOS" --base main --head "$branch" --title "$title" --body-file "$body")
+
+          # Une version plus récente remplace les PR de release encore ouvertes de la même app.
+          gh pr list -R "$OIKOS" --state open --json number,headRefName \
+              --jq ".[] | select(.headRefName | startswith(\"release/$app-\")) | select(.headRefName != \"$branch\") | .number" \
+            | while read -r old; do
+                gh pr close -R "$OIKOS" "$old" --delete-branch --comment "Remplacée par $pr."
+              done
+
+          gh pr merge -R "$OIKOS" "$pr" --auto --squash
+          echo "::notice::PR de release : $pr (fusion automatique quand la CI d'Oikos est verte)."
