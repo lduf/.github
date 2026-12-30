@@ -126,13 +126,14 @@ jobs:
 
       - name: Token de la GitHub App de release
         id: app
-        uses: actions/create-github-app-token@v3
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         with:
           client-id: ${{ inputs.release_app_client_id || vars.RELEASE_APP_CLIENT_ID }}
           private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          permission-contents: write
 
       - name: Checkout (branche à jour, historique complet)
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.branch }}
           fetch-depth: 0
@@ -149,7 +150,7 @@ jobs:
 
       - name: Set up uv
         if: inputs.redeploy_version == ''
-        uses: astral-sh/setup-uv@v10.2.0
+        uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7 # v10.2.0
 
       - name: Bump, CHANGELOG, commit et tag
         id: bump
@@ -254,7 +255,7 @@ jobs:
 
       - name: Login GHCR
         if: steps.image.outputs.name != ''
-        uses: docker/login-action@v4
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
@@ -262,12 +263,12 @@ jobs:
 
       - name: Set up Buildx
         if: steps.image.outputs.name != ''
-        uses: docker/setup-buildx-action@v4
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
       - name: Tags et labels de l'image
         id: meta
         if: steps.image.outputs.name != '' && steps.bump.outputs.released == 'true'
-        uses: docker/metadata-action@v6
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         with:
           images: ${{ steps.image.outputs.name }}
           flavor: latest=false
@@ -280,7 +281,7 @@ jobs:
       - name: Build et push
         id: build
         if: steps.meta.outcome == 'success'
-        uses: docker/build-push-action@v7
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: ${{ inputs.context }}
           file: ${{ inputs.dockerfile }}
@@ -327,7 +328,7 @@ jobs:
       - name: Oikos — token de la GitHub App de release
         id: oikos_app
         if: inputs.deploy_mode == 'oikos-pr' && (steps.lot.outputs.deploy == 'true' || steps.redeploy.outputs.version != '')
-        uses: actions/create-github-app-token@v3
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         with:
           client-id: ${{ inputs.release_app_client_id || vars.RELEASE_APP_CLIENT_ID }}
           private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
@@ -338,7 +339,7 @@ jobs:
 
       - name: Oikos — checkout
         if: steps.oikos_app.outcome == 'success'
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: ${{ github.repository_owner }}/${{ inputs.oikos_repo }}
           path: .oikos
@@ -346,7 +347,7 @@ jobs:
 
       - name: Oikos — set up uv
         if: steps.oikos_app.outcome == 'success'
-        uses: astral-sh/setup-uv@v10.2.0
+        uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7 # v10.2.0
         with:
           working-directory: .oikos
 

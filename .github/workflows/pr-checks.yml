@@ -53,7 +53,7 @@ jobs:
       HAS_APP_KEY: ${{ secrets.RELEASE_APP_PRIVATE_KEY != '' }}
     steps:
       - name: Titre au format Conventional Commits
-        uses: amannn/action-semantic-pull-request@v6
+        uses: amannn/action-semantic-pull-request@b0fd9c20aede61f407aa35cbbc880859a51ceac5 # v6.1.5
         env:
           GITHUB_TOKEN: ${{ github.token }}
         with:
@@ -72,7 +72,7 @@ jobs:
           requireScope: false
 
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
 
@@ -259,7 +259,7 @@ jobs:
         id: oasdiff
         if: ${{ !cancelled() && steps.oas.outputs.compare == 'true' }}
         continue-on-error: true
-        uses: oasdiff/oasdiff-action/breaking@v0.1.18
+        uses: oasdiff/oasdiff-action/breaking@b9325c9e0a27ab65b0da3b766522cedec6be81dc # v0.1.18
         with:
           base: ${{ github.event.pull_request.base.sha }}:${{ inputs.openapi_path }}
           revision: HEAD:${{ inputs.openapi_path }}
@@ -282,16 +282,19 @@ jobs:
       # --- 7 et 8. Dépendances et labels ------------------------------------
       # Jeton de l'App (si le ci.yml passe `secrets: inherit`) : lit les PR des
       # autres repos privés du compte. Sinon, GITHUB_TOKEN : ce repo et les
-      # repos publics seulement.
+      # repos publics seulement. Jeton réduit à la lecture des PR et issues : il porte sur tous les repos,
+      # et ce job tourne sur du code pas encore relu.
       - name: Jeton de lecture des dépendances
         id: app
         if: ${{ !cancelled() && env.HAS_APP_KEY == 'true' }}
         continue-on-error: true
-        uses: actions/create-github-app-token@v3
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         with:
           client-id: ${{ vars.RELEASE_APP_CLIENT_ID || 'Iv23li1N00eylQ1llniH' }}
           private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
           owner: ${{ github.repository_owner }}
+          permission-pull-requests: read
+          permission-issues: read
 
       - name: Dépendances et labels
         if: ${{ !cancelled() }}

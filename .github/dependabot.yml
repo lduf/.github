@@ -1,0 +1,19 @@
+# Tient à jour les actions épinglées par commit dans .github/workflows : une PR
+# groupée par semaine, jamais une version publiée depuis moins de 7 jours (le
+# temps qu'une version piégée soit repérée).
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Europe/Paris
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        patterns: ["*"]
+    commit-message:
+      prefix: ci

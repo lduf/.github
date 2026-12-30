@@ -149,6 +149,35 @@ lui donne `pull-requests: write` ; sinon, simple avertissement.
 | Un workflow ne peut pas approuver de PR | réglage Actions |
 | Tags `v*` réservés au bot de release | ruleset `release-tags` |
 | Seule l'App de release contourne les rulesets. Aucun humain, admin compris | `bypass_actors` |
+| Dans ce repo, toute action tierce est épinglée par commit (un tag se déplace) | `verif` (`scripts/check-actions.sh`) ; Dependabot propose les mises à jour, 7 jours après leur sortie |
+| Les jetons d'App ne demandent que le nécessaire (`permission-*`, `repositories`) | workflows de ce repo, revue |
+
+### Ce repo est le plus sensible
+
+Tous les autres appellent ses workflows en `@main`, avec leurs secrets : qui écrit sur sa
+branche `main` publie les images et déploie. Il suit donc le standard comme une app, avec
+son propre check requis :
+
+```bash
+gh workflow run setup-repo.yml -R lduf/.github -f repo=.github -f checks=verif
+```
+
+### Deux Apps
+
+La clé de l'App de release est copiée dans chaque repo. Tant que cette App a aussi les
+droits d'administration, voler la clé dans un seul repo donne tous les autres. À terme :
+
+| App | Droits | Où est sa clé |
+|---|---|---|
+| Gouvernance | *Administration*, *Contents*, *Issues*, *Pages*, *Secrets*, *Variables* : écriture | secret `GOUVERNANCE_APP_PRIVATE_KEY` de ce repo, nulle part ailleurs |
+| Release | *Contents*, *Pull requests*, *Workflows* : écriture ; *Issues*, *Checks*, *Commit statuses* : lecture | secret `RELEASE_APP_PRIVATE_KEY` de chaque repo |
+
+`setup-repo` et `gouvernance` prennent l'App de gouvernance dès que la variable
+`GOUVERNANCE_APP_CLIENT_ID` existe dans ce repo, sinon celle de release. Ordre : créer
+l'App, l'installer sur tous les repos, poser la variable et le secret, lancer
+`gouvernance` à la main, puis seulement retirer à l'App de release ses droits en trop
+(*Administration*, *Secrets*, *Variables*, *Pages*). L'App de
+release reste la seule à contourner les rulesets.
 
 Signature des commits : **recommandée, pas exigée**. Avec la règle
 « Require signed commits », un seul commit non signé sur la branche bloque le
