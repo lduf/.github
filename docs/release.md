@@ -136,6 +136,9 @@ l'API `workflow_dispatch`). Il tourne avec le token de l'App de release.
 scripts/setup-repo.sh lduf/mon-app --key ~/chemin/release-bot.pem
 ```
 
+**Repo hors standard qui a seulement besoin de l'App** (ex. `lduf/oikos`, pour Renovate) :
+`key_only=true` (local : `--key-only`) pose la variable et le secret, rien d'autre.
+
 **Migration d'un repo qui a déjà des versions** : ajouter `base_tag=vX.Y.Z` (dernière
 version publiée) et `base_ref=<sha>` (commit qui la porte, défaut : tête de la branche par
 défaut). Sans ce tag, commitizen ne connaît aucune version et la première release repartirait

@@ -25,6 +25,11 @@ on:
         type: string
         default: ""
 
+      key_only:
+        description: "Poser seulement la clé de l'App (repo hors standard, ex. oikos) : aucun autre réglage touché"
+        type: boolean
+        default: false
+
 permissions: {}
 
 jobs:
@@ -51,6 +56,7 @@ jobs:
           KEY: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
           BASE_TAG: ${{ inputs.base_tag }}
           BASE_REF: ${{ inputs.base_ref }}
+          KEY_ONLY: ${{ inputs.key_only }}
         run: |
           key_file="$RUNNER_TEMP/release-app.pem"
           printf '%s\n' "$KEY" > "$key_file"
@@ -62,5 +68,6 @@ jobs:
           done
           [ -n "$BASE_TAG" ] && args+=(--base-tag "$BASE_TAG")
           [ -n "$BASE_REF" ] && args+=(--base-ref "$BASE_REF")
+          [ "$KEY_ONLY" = true ] && args+=(--key-only)
           scripts/setup-repo.sh "$REPO" --key "$key_file" "${args[@]}"
           rm -f "$key_file"
