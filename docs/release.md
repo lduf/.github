@@ -97,9 +97,9 @@ dépend de l'input `deploy_mode` :
 
 | `deploy_mode` | Effet |
 |---|---|
-| `portainer-webhook` (défaut, transition) | pousse aussi `latest`, puis appelle le secret `PORTAINER_WEBHOOK_URL` |
-| `oikos-pr` | ouvre une PR de release sur `lduf/oikos` et active son **auto-merge** : elle est fusionnée dès que la CI d'Oikos est verte, sans revue, et le merge déploie (doco-cd). Pas de `latest` |
+| `oikos-pr` (défaut) | ouvre une PR de release sur `lduf/oikos` et active son **auto-merge** : elle est fusionnée dès que la CI d'Oikos est verte, sans revue, et le merge déploie (doco-cd). Pas de `latest` |
 | `none` | rien |
+| `portainer-webhook` | ancien mode : Portainer est retiré depuis le 30/12/2026, ne plus l'utiliser |
 
 ### `oikos-pr` en détail
 
@@ -111,6 +111,9 @@ Décisions : ADR 0009 (format) et ADR 0011 (auto-merge) d'Oikos.
    (`X.Y.Z@sha256:<digest>`) de `stacks/<stack>/compose.yml`, et copie
    `observability/` (alertes, leurs tests, dashboard). Il refuse si un point
    manque : le run échoue, rien n'est poussé.
+   Si `stacks/<stack>` n'existe pas encore (première release d'une app), le run
+   reste vert sans déployer et son résumé donne la commande qui crée la stack
+   (`platform/release/new_app.py` d'Oikos).
 3. Branche `release/<app>-X.Y.Z`, PR, puis `gh pr merge --auto`. Une PR de
    release plus ancienne de la même app encore ouverte est fermée (remplacée).
 4. La CI d'Oikos (`validate`) passe → GitHub fusionne → doco-cd déploie.
@@ -210,8 +213,7 @@ jobs:
     secrets: inherit
 ```
 
-Sur Oikos : `with: { deploy_mode: oikos-pr, redeploy_version: "${{ inputs.version }}" }`
-(+ `stack:` si le dossier d'Oikos ne porte pas le nom du repo). L'App de
+Ajouter `stack:` si le dossier d'Oikos ne porte pas le nom du repo. L'App de
 release doit être installée sur `lduf/oikos` avec `pull-requests: write`.
 
 ## Config commitizen de référence

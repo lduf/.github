@@ -166,8 +166,8 @@ Côté Loki, `| json` aplatit l'objet en `error_type`, `error_message`,
   Pas d'accès sauvage à l'environnement dispersé dans le code. La config est
   validée au démarrage : une valeur invalide arrête l'app immédiatement, avec
   un log `error` `config_invalid` qui ne contient pas la valeur.
-- **Secrets** : fournis uniquement par l'environnement (Portainer aujourd'hui,
-  Oikos demain), jamais committés. Ils sont typés secret (`SecretStr`, `Secret`,
+- **Secrets** : fournis uniquement par l'environnement (fichiers chiffrés
+  de la stack Oikos), jamais committés. Ils sont typés secret (`SecretStr`, `Secret`,
   `SecretString`) et masqués dans les logs, les `repr` et les erreurs.
 - Les variables d'environnement font partie de l'API de déploiement : en
   supprimer ou en renommer une est un changement cassant (voir
@@ -235,15 +235,15 @@ l'app (défaut : `15s`).
   `org.opencontainers.image.revision`, `org.opencontainers.image.created` et
   `org.opencontainers.image.source`.
 - Images publiées sur GHCR **uniquement lors d'une release**, avec les tags
-  `X.Y.Z`, `X.Y` et `sha-<court>`. Pendant la transition Portainer, la release
-  pousse aussi `latest`. Voir [ADR 0004](adr/0004-release-push-direct-sur-main.md).
+  `X.Y.Z`, `X.Y` et `sha-<court>`. Jamais
+  `latest` : Oikos fige la version et le digest. Voir [ADR 0004](adr/0004-release-push-direct-sur-main.md).
 
 ## 8. Fichiers compose
 
 | Fichier | Rôle |
 |---|---|
 | `compose.dev.yml` | Développement local (`just dev`) : build local, ports publiés, DB de dev si `with_db` |
-| `compose.yml` | Prod, **transitoire** : déployé par Portainer aujourd'hui. Il sert de modèle à la stack Oikos, puis sort du repo de l'app une fois la migration faite |
+| `stacks/<app>/compose.yml` dans `lduf/oikos` | Prod. Créé par `platform/release/new_app.py` d'Oikos ; l'app n'a pas de compose de prod dans son repo |
 
 Conventions de `compose.yml` (conventions Oikos) :
 

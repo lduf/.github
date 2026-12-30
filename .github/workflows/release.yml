@@ -12,7 +12,8 @@ name: release
 # 4. Déploie selon deploy_mode, sauf si une PR du lot porte le label no-deploy.
 #    oikos-pr : PR sur lduf/oikos produite par son platform/release/apply.py,
 #    fusionnée automatiquement dès que la CI d'Oikos est verte (ADR 0011
-#    d'Oikos) ; le merge déploie (doco-cd).
+#    d'Oikos) ; le merge déploie (doco-cd). Première release, avant que la
+#    stack existe dans Oikos : pas de PR, le résumé donne la commande qui la crée.
 #
 # Appel (dans le ci.yml de l'app) :
 #   release:
@@ -25,9 +26,9 @@ on:
   workflow_call:
     inputs:
       deploy_mode:
-        description: portainer-webhook | oikos-pr | none
+        description: oikos-pr | none | portainer-webhook (ancien, plus aucune cible)
         type: string
-        default: portainer-webhook
+        default: oikos-pr
       branch:
         description: Branche de release
         type: string
@@ -375,6 +376,20 @@ jobs:
           source="$GITHUB_REPOSITORY@$(git rev-parse --short=7 HEAD)"
 
           cd .oikos
+          if [ ! -d "stacks/$stack" ]; then
+            echo "::warning::stacks/$stack n'existe pas dans Oikos : image publiée, non déployée. Commande de création dans le résumé."
+            {
+              echo "### $app $VERSION publiée, pas encore déployée"
+              echo "La stack \`$stack\` n'existe pas dans Oikos. À la racine d'Oikos, puis ouvrir la PR :"
+              echo '```sh'
+              echo "uv run platform/release/new_app.py $stack --version $VERSION --digest $digest \\"
+              echo "  --lang <go|python|rust> --auth <public|proxy|oidc> --groups <groupe> --db <none|postgres|sqlite> \\"
+              echo "  --observability ../$app/observability"
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "deployed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           out="$RUNNER_TEMP/oikos-release.env"
           : > "$out"
           uv run --frozen platform/release/apply.py --stack "$stack" --app "$app" --image "$IMAGE" \
