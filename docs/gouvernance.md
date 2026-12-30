@@ -130,6 +130,7 @@ d'un repo ne sont pas supprimés.
 | État | `blocked` | `pr-checks`, dépendance non levée |
 | Priorité | `urgent` | à la main |
 | Release | `no-deploy` | à la main ([release.md](release.md)) |
+| Préversion | `preview`, `preview-public` | à la main ([preview.md](preview.md)) |
 
 Sur les PR, `type:`, `area:`, `breaking` et `blocked` sont gérés par
 `pr-checks` : un ajout à la main est écrasé au run suivant. Les autres

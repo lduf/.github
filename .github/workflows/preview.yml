@@ -1,0 +1,173 @@
+name: preview
+
+# Préversion : met la PR en ligne sur https://<app>-pr-<N>.preview.ldev.xyz pour l'essayer avant de la fusionner
+# (docs/preview.md, ADR 0011). Label `preview` : en ligne, derrière la connexion Authentik. Label `preview-public`
+# en plus : ouverte à tous. Marche aussi sur un brouillon.
+#
+# Ici : construire l'image, la pousser, prévenir Oikos. Oikos décide (app autorisée, place restante), déploie, puis
+# répond dans la PR.
+#
+# Appel, dans .github/workflows/preview.yml de l'app (à part de ci.yml, qui n'écoute pas les labels, ADR 0009) :
+#   on:
+#     pull_request:
+#       types: [labeled, unlabeled, synchronize, reopened, closed]
+#     workflow_dispatch:
+#       inputs:
+#         action: { type: choice, options: [deploy, remove], description: "Branche choisie en ligne sur <app>-next, ou la retirer" }
+#         public: { type: boolean, default: false, description: "Ouverte à tous, sans connexion" }
+#   jobs:
+#     preview:
+#       uses: lduf/.github/.github/workflows/preview.yml@main
+#       permissions: { contents: read, packages: write }
+#       with: { action: "${{ inputs.action }}", public: "${{ inputs.public || false }}" }
+#       secrets: inherit
+on:
+  workflow_call:
+    inputs:
+      action:
+        description: "À la main (workflow_dispatch) : deploy ou remove"
+        type: string
+        default: ''
+      public:
+        description: "À la main : sans connexion Authentik"
+        type: boolean
+        default: false
+      context:
+        description: Contexte du build Docker
+        type: string
+        default: .
+      dockerfile:
+        description: Chemin du Dockerfile
+        type: string
+        default: Dockerfile
+    secrets:
+      RELEASE_APP_PRIVATE_KEY:
+        required: true
+
+# Un nouveau commit remplace la construction en cours ; un retrait aussi. Un label sans rapport ne doit rien annuler :
+# il a son propre groupe.
+concurrency:
+  group: >-
+    preview-${{ github.repository }}-${{ github.event.pull_request.number || 'next' }}${{
+    github.event.label && !startsWith(github.event.label.name, 'preview') && format('-{0}', github.run_id) || '' }}
+  cancel-in-progress: true
+
+env:
+  APP: ${{ github.event.repository.name }}
+  REF: ${{ github.event.pull_request && format('pr-{0}', github.event.pull_request.number) || 'next' }}
+
+jobs:
+  # Un job sauté n'est pas facturé : sans label `preview`, une PR ne coûte rien.
+  deploy:
+    if: >-
+      inputs.action == 'deploy' || (
+        github.event_name == 'pull_request' && github.event.action != 'closed' &&
+        github.event.pull_request.head.repo.full_name == github.repository &&
+        contains(github.event.pull_request.labels.*.name, 'preview') &&
+        (!github.event.label || startsWith(github.event.label.name, 'preview'))
+      )
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.SHA }}
+          persist-credentials: false   # le contexte du build ne doit contenir aucun token
+
+      - name: Login GHCR
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+
+      - uses: docker/setup-buildx-action@v4
+
+      # Changer `preview-public` ne change pas l'image : la reprendre si ce commit est déjà construit.
+      - name: Image déjà construite ?
+        id: image
+        run: |
+          set -euo pipefail
+          tag="ghcr.io/${GITHUB_REPOSITORY,,}:$REF-${SHA:0:7}"
+          digest=$(docker buildx imagetools inspect "$tag" --format '{{json .Manifest.Digest}}' 2>/dev/null | tr -d '"' || true)
+          {
+            echo "tag=$tag"
+            echo "digest=$digest"
+            echo "date=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          } >> "$GITHUB_OUTPUT"
+
+      # Cache de la release en lecture seule : l'écrire depuis une PR chasserait celui de main (10 Go par repo).
+      # Sans attestation : une image = une version du paquet, que le retrait sait supprimer.
+      - name: Build et push
+        id: build
+        if: steps.image.outputs.digest == ''
+        uses: docker/build-push-action@v7
+        with:
+          context: ${{ inputs.context }}
+          file: ${{ inputs.dockerfile }}
+          push: true
+          provenance: false
+          tags: ${{ steps.image.outputs.tag }}
+          build-args: |
+            VERSION=0.0.0-${{ env.REF }}
+            COMMIT=${{ env.SHA }}
+            BUILD_DATE=${{ steps.image.outputs.date }}
+          cache-from: type=gha
+
+      - &token
+        name: Token de la GitHub App de release (Oikos seulement)
+        id: app
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ vars.RELEASE_APP_CLIENT_ID || 'Iv23li1N00eylQ1llniH' }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: oikos
+          permission-contents: write
+
+      - name: Demander le déploiement à Oikos
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          DIGEST: ${{ steps.image.outputs.digest || steps.build.outputs.digest }}
+          PUBLIC: ${{ inputs.public || contains(github.event.pull_request.labels.*.name, 'preview-public') }}
+        run: |
+          set -euo pipefail
+          jq -n --arg app "$APP" --arg ref "$REF" --arg sha "$SHA" --arg digest "$DIGEST" --argjson public "$PUBLIC" \
+            '{event_type: "preview-deploy", client_payload: {app: $app, ref: $ref, sha: $sha, digest: $digest, public: $public}}' \
+            | gh api -X POST "repos/$GITHUB_REPOSITORY_OWNER/oikos/dispatches" --input -
+          echo "Demande envoyée. Oikos répond dans la PR : https://github.com/$GITHUB_REPOSITORY_OWNER/oikos/actions/workflows/preview.yml" >> "$GITHUB_STEP_SUMMARY"
+
+  remove:
+    if: >-
+      inputs.action == 'remove' || (
+        github.event_name == 'pull_request' && (
+          (github.event.action == 'closed' && contains(github.event.pull_request.labels.*.name, 'preview')) ||
+          (github.event.action == 'unlabeled' && github.event.label.name == 'preview')
+        )
+      )
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - *token
+
+      - name: Demander le retrait à Oikos
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+        run: |
+          jq -n --arg app "$APP" --arg ref "$REF" '{event_type: "preview-remove", client_payload: {app: $app, ref: $ref}}' \
+            | gh api -X POST "repos/$GITHUB_REPOSITORY_OWNER/oikos/dispatches" --input -
+
+      # Au mieux : une image oubliée ne gêne personne, elle prend seulement de la place.
+      - name: Supprimer les images de la préversion
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          package="users/$GITHUB_REPOSITORY_OWNER/packages/container/${APP,,}/versions"
+          ids=$(gh api --paginate "$package?per_page=100" \
+            --jq ".[] | select(any(.metadata.container.tags[]; test(\"^$REF-[0-9a-f]{7}\$\"))) | .id") \
+            || { echo "::warning::Images de $REF non listées."; exit 0; }
+          for id in $ids; do
+            gh api -X DELETE "$package/$id" || echo "::warning::Image $id non supprimée."
+          done
