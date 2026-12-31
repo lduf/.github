@@ -28,17 +28,19 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
       # Sans « repositories » : token valable sur tous les repos où l'App est
       # installée (installation « All repositories »).
+      # App de gouvernance (administration) si elle est configurée, sinon App de release :
+      # docs/gouvernance.md, « Deux Apps ».
       - id: app
-        uses: actions/create-github-app-token@v3
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         with:
-          client-id: ${{ vars.RELEASE_APP_CLIENT_ID || 'Iv23li1N00eylQ1llniH' }}
-          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          client-id: ${{ vars.GOUVERNANCE_APP_CLIENT_ID || vars.RELEASE_APP_CLIENT_ID || 'Iv23li1N00eylQ1llniH' }}
+          private-key: ${{ vars.GOUVERNANCE_APP_CLIENT_ID && secrets.GOUVERNANCE_APP_PRIVATE_KEY || secrets.RELEASE_APP_PRIVATE_KEY }}
           owner: ${{ github.repository_owner }}
 
       - name: Réconcilie les repos
