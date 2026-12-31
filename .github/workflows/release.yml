@@ -150,7 +150,7 @@ jobs:
 
       - name: Set up uv
         if: inputs.redeploy_version == ''
-        uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7 # v10.2.0
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
 
       - name: Bump, CHANGELOG, commit et tag
         id: bump
@@ -347,7 +347,7 @@ jobs:
 
       - name: Oikos — set up uv
         if: steps.oikos_app.outcome == 'success'
-        uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7 # v10.2.0
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           working-directory: .oikos
 
